@@ -1,0 +1,675 @@
+SEED: 42
+OUTPUT_DIR: ./logs
+STUDY_NAME: moco
+GPUS: [0, 1, 2, 3, 4, 5, 6, 7]
+
+MODEL:
+  VIT: 
+    IN_CHANNELS: 12             # 12.
+    NUM_CLASSES: 1              # 1
+    SEQ_LEN: 2500               # 2550
+    PATCH_SIZE: 25              # 25
+    EMBED_DIM: 768              # 12 * 64
+    DEPTH: 12                   # 12
+    MLP_DIM: 3072               # 3072
+    HEADS: 12                   # 12
+    DIM_HEAD: 64                # 64
+    NORMALIZE_INPUT: False      # True
+    QKV_BIAS: True              # True
+    DROP_OUT_RATE: 0.           # 0.
+    ATTN_DROP_OUT_RATE: 0.      # 0.
+    DROP_PATH_RATE: 0.          # 0.
+    SINUSOID_POS_EMBED: False   # False. 
+                                # initializes from sinusoidal even when False.
+    USE_CLS_TOKEN: True         # True
+    USE_FLASH_ATTENTION: True   # True
+
+PRETRAIN:
+  METHOD: MOCO
+  EPOCHS: 200
+  ACCUM_ITER: 1
+  DATASETS: ["MIMIC_MERL_FILT", "PTB_XL", ""]
+  SCHEDULER:
+    FIRST_CYCLE_STEPS: 100
+    CYCLE_MULT: 1.0
+    MIN_LR : 0.00005
+    MAX_LR : 0.001 ## must be equal to {}.LR value
+    WARMUP_STEPS: 20 # 40 # 5
+    GAMMA : 0.8 # 0.7
+  MOCO:
+    LR: 1e-4
+    WEIGHT_DECAY: 0.01
+    MOMENTUM: 0.99
+    TEMPERATURE: 0.2
+    ENCODER: ### Initializes encoder (ViT) from MODEL.VIT parameter,
+      SINUSOID_POS_EMBED: True # True
+      USE_CLS_TOKEN: True
+      DROP_PATH_RATE: 0.1 # 0.1
+      POOLING: "CLS OR MEAN" #ATTENTION
+      #POOL_TOKENS:  #1
+
+DATALOADER:
+  BATCH_SIZE: 192 #128 #256
+  NUM_WORKERS: 16
+FT_DATALOADER:
+  BATCH_SIZE: 64 #64 #4 # *8
+  NUM_WORKERS: 8 #2 # *8
+
+EVALUATION:
+  EVALUATIONS: 
+  ### callbacks are called in order
+    #- "FT_PTB_XL_SUPER_CLASS"
+    - "LP_CPSC2018" # 7min
+    - "LP_CPSC2018_TEN_PCT" # 3min
+    - "LP_CPSC2018_ONE_PCT" # 3min
+    - "LP_CSN" # 20min
+    - "LP_CSN_TEN_PCT" # 5min
+    - "LP_CSN_ONE_PCT" # 4min
+    - "LP_PTB_XL_SUPER_CLASS" # 20min
+    - "LP_PTB_XL_SUPER_CLASS_TEN_PCT" # 6min
+    - "LP_PTB_XL_SUPER_CLASS_ONE_PCT" # 5min
+    - "LP_PTB_XL_SUB_CLASS" # 20min
+    - "LP_PTB_XL_SUB_CLASS_TEN_PCT" # 6min
+    - "LP_PTB_XL_SUB_CLASS_ONE_PCT" # 4min
+    - "LP_PTB_XL_FORM" # 10min
+    - "LP_PTB_XL_FORM_TEN_PCT" # 4min
+    - "LP_PTB_XL_FORM_ONE_PCT" # 3min
+    - "LP_PTB_XL_RHYTHM" # 20min
+    - "LP_PTB_XL_RHYTHM_TEN_PCT" # 5min
+    - "LP_PTB_XL_RHYTHM_ONE_PCT" # 4min
+    - "INFO_MIN"
+
+  INFO_MIN:
+    DATASET: "PTB_XL_SUPER_CLASS_TRAIN"
+    INTERVAL: 1
+    K_DIV: 1
+    TEMPERATURE: 0.2
+    AUGMENT_FNS: [
+      "SHIFT", "CUTOUT", "DROP", "FLIP", "ERASE", "SINE", "PARTIAL_SINE", "PARTIAL_WHITE_NOISE",
+    ]
+  LP_CPSC2018:
+    DATASETS: ["CPSC2018_TRAIN", "CPSC2018_VALID", "CPSC2018_TEST"] 
+    NAME: "linear_probe_cpsc2018" ### logging name
+    EPOCHS: 50 #100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 6
+  LP_CPSC2018_TEN_PCT: 
+    DATASETS: ["CPSC2018_TRAIN_TEN_PCT", "CPSC2018_VALID", "CPSC2018_TEST"] 
+    NAME: "linear_probe_cpsc2018_10pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 0
+  LP_CPSC2018_ONE_PCT: 
+    DATASETS: ["CPSC2018_TRAIN_ONE_PCT", "CPSC2018_VALID", "CPSC2018_TEST"] 
+    NAME: "linear_probe_cpsc2018_1pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 0
+
+  LP_CSN:
+    DATASETS: ["CSN_TRAIN", "CSN_VALID", "CSN_TEST"] 
+    NAME: "linear_probe_csn" ### logging name
+    EPOCHS: 50 #50 # 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 3
+  LP_CSN_TEN_PCT: 
+    DATASETS: ["CSN_TRAIN_TEN_PCT", "CSN_VALID", "CSN_TEST"] 
+    NAME: "linear_probe_csn_10pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 1
+  LP_CSN_ONE_PCT: 
+    DATASETS: ["CSN_TRAIN_ONE_PCT", "CSN_VALID", "CSN_TEST"] 
+    NAME: "linear_probe_csn_1pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 1
+
+  LP_PTB_XL_SUPER_CLASS:
+    DATASETS: ["PTB_XL_SUPER_CLASS_TRAIN", "PTB_XL_SUPER_CLASS_VALID", "PTB_XL_SUPER_CLASS_TEST"] 
+    NAME: "linear_probe_ptbxl_super_class" ### logging name
+    EPOCHS: 50 # 50 # 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 4
+  LP_PTB_XL_SUPER_CLASS_TEN_PCT: 
+    DATASETS: ["PTB_XL_SUPER_CLASS_TRAIN_TEN_PCT", "PTB_XL_SUPER_CLASS_VALID", "PTB_XL_SUPER_CLASS_TEST"] 
+    NAME: "linear_probe_ptbxl_super_class_10pct" ### logging name
+    EPOCHS: 100 # 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 0
+  LP_PTB_XL_SUPER_CLASS_ONE_PCT: 
+    DATASETS: ["PTB_XL_SUPER_CLASS_TRAIN_ONE_PCT", "PTB_XL_SUPER_CLASS_VALID", "PTB_XL_SUPER_CLASS_TEST"] 
+    NAME: "linear_probe_ptbxl_super_class_1pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 0
+
+  LP_PTB_XL_SUB_CLASS:
+    DATASETS: ["PTB_XL_SUB_CLASS_TRAIN", "PTB_XL_SUB_CLASS_VALID", "PTB_XL_SUB_CLASS_TEST"] 
+    NAME: "linear_probe_ptbxl_sub_class" ### logging name
+    EPOCHS: 50 # 50 # 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 5
+  LP_PTB_XL_SUB_CLASS_TEN_PCT: 
+    DATASETS: ["PTB_XL_SUB_CLASS_TRAIN_TEN_PCT", "PTB_XL_SUB_CLASS_VALID", "PTB_XL_SUB_CLASS_TEST"] 
+    NAME: "linear_probe_ptbxl_sub_class_10pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 2
+  LP_PTB_XL_SUB_CLASS_ONE_PCT: 
+    DATASETS: ["PTB_XL_SUB_CLASS_TRAIN_ONE_PCT", "PTB_XL_SUB_CLASS_VALID", "PTB_XL_SUB_CLASS_TEST"] 
+    NAME: "linear_probe_ptbxl_sub_class_1pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 2
+
+  LP_PTB_XL_FORM:
+    DATASETS: ["PTB_XL_FORM_TRAIN", "PTB_XL_FORM_VALID", "PTB_XL_FORM_TEST"] 
+    NAME: "linear_probe_ptbxl_form" ### logging name
+    EPOCHS: 50 # 50 # 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 6
+  LP_PTB_XL_FORM_TEN_PCT: 
+    DATASETS: ["PTB_XL_FORM_TRAIN_TEN_PCT", "PTB_XL_FORM_VALID", "PTB_XL_FORM_TEST"] 
+    NAME: "linear_probe_ptbxl_form_10pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 2
+  LP_PTB_XL_FORM_ONE_PCT: 
+    DATASETS: ["PTB_XL_FORM_TRAIN_ONE_PCT", "PTB_XL_FORM_VALID", "PTB_XL_FORM_TEST"] 
+    NAME: "linear_probe_ptbxl_form_1pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 2
+
+  LP_PTB_XL_RHYTHM:
+    DATASETS: ["PTB_XL_RHYTHM_TRAIN", "PTB_XL_RHYTHM_VALID", "PTB_XL_RHYTHM_TEST"] 
+    NAME: "linear_probe_ptbxl_rhythm" ### logging name
+    EPOCHS: 50 # 50 # 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 7
+  LP_PTB_XL_RHYTHM_TEN_PCT: 
+    DATASETS: ["PTB_XL_RHYTHM_TRAIN_TEN_PCT", "PTB_XL_RHYTHM_VALID", "PTB_XL_RHYTHM_TEST"] 
+    NAME: "linear_probe_ptbxl_rhythm_10pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 1
+
+  LP_PTB_XL_RHYTHM_ONE_PCT: 
+    DATASETS: ["PTB_XL_RHYTHM_TRAIN_ONE_PCT", "PTB_XL_RHYTHM_VALID", "PTB_XL_RHYTHM_TEST"] 
+    NAME: "linear_probe_ptbxl_rhythm_1pct" ### logging name
+    EPOCHS: 100
+    INTERVAL: 10
+    LINEAR_EVAL: True
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+    TARGET_RANK: 1
+
+  FT_PTB_XL_SUPER_CLASS:
+    DATASETS: ["PTB_XL_SUPER_CLASS_TRAIN", "PTB_XL_SUPER_CLASS_VALID", "PTB_XL_SUPER_CLASS_TEST"]
+    NAME: "finetune_ptbxl_super_class" ### logging name
+    EPOCHS: 30
+    INTERVAL: 20
+    LINEAR_EVAL: False
+    LR: 0.001
+    WARMUP_EPOCHS: 5
+
+DATASETS:
+#### PRETRAINING DATASETS ###############################################
+  MIMIC:
+    INDEX_PATH: "./data/index/mimic4_filtered.pkl"
+    TASKS: []
+    WAVEFORM_DIR: "./data/mimic4"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT: [] ### None is All.
+  MIMIC_MERL_FILT:
+    INDEX_PATH: "./data/index/mimic4_merl_filtered.pkl"
+    TASKS: []
+    WAVEFORM_DIR: "./data/mimic4"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT: [] ### None is All.  
+  PTB_XL:
+    INDEX_PATH: "./data/index/PTB_XL_SUPER_CLASS.pkl"
+    TASKS: ['HYP', 'NORM', 'MI', 'CD', 'STTC',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: []
+
+#### LINEAR PROBING DATASETS ###############################################
+  CPSC2018_TRAIN:
+    INDEX_PATH: "./data/index/CPSC2018.pkl"
+    TASKS: ['AFIB', 'VPC', 'NORM', '1AVB', 'CRBBB', 'STE', 'PAC', 'CLBBB', 'STD']
+    WAVEFORM_DIR: "./data/cpsc2018"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["train"] 
+  CPSC2018_TRAIN_TEN_PCT:
+    INDEX_PATH: "./data/index/CPSC2018.pkl"
+    TASKS: ['AFIB', 'VPC', 'NORM', '1AVB', 'CRBBB', 'STE', 'PAC', 'CLBBB', 'STD']
+    WAVEFORM_DIR: "./data/cpsc2018"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_TEN_PCT"
+    SPLIT: ["train"] 
+  CPSC2018_TRAIN_ONE_PCT:
+    INDEX_PATH: "./data/index/CPSC2018.pkl"
+    TASKS: ['AFIB', 'VPC', 'NORM', '1AVB', 'CRBBB', 'STE', 'PAC', 'CLBBB', 'STD']
+    WAVEFORM_DIR: "./data/cpsc2018"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_ONE_PCT"
+    SPLIT: ["train"] 
+  CPSC2018_VALID:
+    INDEX_PATH: "./data/index/CPSC2018.pkl"
+    TASKS: ['AFIB', 'VPC', 'NORM', '1AVB', 'CRBBB', 'STE', 'PAC', 'CLBBB', 'STD']
+    WAVEFORM_DIR: "./data/cpsc2018"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["valid"] 
+  CPSC2018_TEST:
+    INDEX_PATH: "./data/index/CPSC2018.pkl"
+    TASKS: ['AFIB', 'VPC', 'NORM', '1AVB', 'CRBBB', 'STE', 'PAC', 'CLBBB', 'STD']
+    WAVEFORM_DIR: "./data/cpsc2018"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["test"]
+  CSN_TRAIN:
+    INDEX_PATH: "./data/index/CSN.pkl"
+    TASKS: ['AQW', 'UW', 'SR', 'WPW', '2AVB', 'AT', 'VB', 'ARS', 'STTC', 'SA', 'STE', 'VPB', 'TWO',
+     'STTU', 'ALS', 'APB', '2AVB1', 'PRIE', 'CCR', 'CR', 'AF', 'AVB', 'QTIE', 'LBBB', 'VEB', 'SVT',
+     'RBBB', '1AVB', 'STDD', 'MI', 'AFIB', 'TWC', 'PWC', 'ERV', 'RVH', 'LVH', 'ST', 'JEB', ]
+    WAVEFORM_DIR: "./data/csn"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["train"] 
+  CSN_TRAIN_TEN_PCT:
+    INDEX_PATH: "./data/index/CSN.pkl"
+    TASKS: ['AQW', 'UW', 'SR', 'WPW', '2AVB', 'AT', 'VB', 'ARS', 'STTC', 'SA', 'STE', 'VPB', 'TWO',
+     'STTU', 'ALS', 'APB', '2AVB1', 'PRIE', 'CCR', 'CR', 'AF', 'AVB', 'QTIE', 'LBBB', 'VEB', 'SVT',
+     'RBBB', '1AVB', 'STDD', 'MI', 'AFIB', 'TWC', 'PWC', 'ERV', 'RVH', 'LVH', 'ST', 'JEB', ]
+    WAVEFORM_DIR: "./data/csn"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_TEN_PCT"
+    SPLIT: ["train"] 
+  CSN_TRAIN_ONE_PCT:
+    INDEX_PATH: "./data/index/CSN.pkl"
+    TASKS: ['AQW', 'UW', 'SR', 'WPW', '2AVB', 'AT', 'VB', 'ARS', 'STTC', 'SA', 'STE', 'VPB', 'TWO',
+     'STTU', 'ALS', 'APB', '2AVB1', 'PRIE', 'CCR', 'CR', 'AF', 'AVB', 'QTIE', 'LBBB', 'VEB', 'SVT',
+     'RBBB', '1AVB', 'STDD', 'MI', 'AFIB', 'TWC', 'PWC', 'ERV', 'RVH', 'LVH', 'ST', 'JEB', ]
+    WAVEFORM_DIR: "./data/csn"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_ONE_PCT"
+    SPLIT: ["train"]
+  CSN_VALID:
+    INDEX_PATH: "./data/index/CSN.pkl"
+    TASKS: ['AQW', 'UW', 'SR', 'WPW', '2AVB', 'AT', 'VB', 'ARS', 'STTC', 'SA', 'STE', 'VPB', 'TWO',
+     'STTU', 'ALS', 'APB', '2AVB1', 'PRIE', 'CCR', 'CR', 'AF', 'AVB', 'QTIE', 'LBBB', 'VEB', 'SVT',
+     'RBBB', '1AVB', 'STDD', 'MI', 'AFIB', 'TWC', 'PWC', 'ERV', 'RVH', 'LVH', 'ST', 'JEB', ]
+    WAVEFORM_DIR: "./data/csn"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["valid"] 
+  CSN_TEST:
+    INDEX_PATH: "./data/index/CSN.pkl"
+    TASKS: ['AQW', 'UW', 'SR', 'WPW', '2AVB', 'AT', 'VB', 'ARS', 'STTC', 'SA', 'STE', 'VPB', 'TWO',
+     'STTU', 'ALS', 'APB', '2AVB1', 'PRIE', 'CCR', 'CR', 'AF', 'AVB', 'QTIE', 'LBBB', 'VEB', 'SVT',
+     'RBBB', '1AVB', 'STDD', 'MI', 'AFIB', 'TWC', 'PWC', 'ERV', 'RVH', 'LVH', 'ST', 'JEB', ]
+    WAVEFORM_DIR: "./data/csn"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["test"] 
+
+  PTB_XL_SUPER_CLASS_TRAIN:
+    INDEX_PATH: "./data/index/PTB_XL_SUPER_CLASS.pkl"
+    TASKS: ['HYP', 'NORM', 'MI', 'CD', 'STTC',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["train"]
+  PTB_XL_SUPER_CLASS_TRAIN_TEN_PCT:
+    INDEX_PATH: "./data/index/PTB_XL_SUPER_CLASS.pkl"
+    TASKS: ['HYP', 'NORM', 'MI', 'CD', 'STTC',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_TEN_PCT"
+    SPLIT: ["train"]
+  PTB_XL_SUPER_CLASS_TRAIN_ONE_PCT:
+    INDEX_PATH: "./data/index/PTB_XL_SUPER_CLASS.pkl"
+    TASKS: ['HYP', 'NORM', 'MI', 'CD', 'STTC',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_ONE_PCT"
+    SPLIT: ["train"]
+  PTB_XL_SUPER_CLASS_VALID:
+    INDEX_PATH: "./data/index/PTB_XL_SUPER_CLASS.pkl"
+    TASKS: ['HYP', 'NORM', 'MI', 'CD', 'STTC',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["valid"]
+  PTB_XL_SUPER_CLASS_TEST:
+    INDEX_PATH: "./data/index/PTB_XL_SUPER_CLASS.pkl"
+    TASKS: ['HYP', 'NORM', 'MI', 'CD', 'STTC',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["test"]
+
+  PTB_XL_SUB_CLASS_TRAIN:
+    INDEX_PATH: "./data/index/PTB_XL_SUB_CLASS.pkl"
+    TASKS: ['AMI', 'LAFB/LPFB', 'LVH', 'STTC', 'IMI', 'SEHYP', 'CRBBB','WPW', 'LAO/LAE', 'NORM', 'AVB',
+      'RAO/RAE', 'ISC', 'LMI', 'ISCI', 'ISCA', 'NST', 'CLBBB', 'ILBBB', 'IRBBB', 'PMI', 'RVH', 'IVCD',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["train"]
+  PTB_XL_SUB_CLASS_TRAIN_TEN_PCT:
+    INDEX_PATH: "./data/index/PTB_XL_SUB_CLASS.pkl"
+    TASKS: ['AMI', 'LAFB/LPFB', 'LVH', 'STTC', 'IMI', 'SEHYP', 'CRBBB','WPW', 'LAO/LAE', 'NORM', 'AVB',
+      'RAO/RAE', 'ISC', 'LMI', 'ISCI', 'ISCA', 'NST', 'CLBBB', 'ILBBB', 'IRBBB', 'PMI', 'RVH', 'IVCD',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_TEN_PCT"
+    SPLIT: ["train"]
+  PTB_XL_SUB_CLASS_TRAIN_ONE_PCT:
+    INDEX_PATH: "./data/index/PTB_XL_SUB_CLASS.pkl"
+    TASKS: ['AMI', 'LAFB/LPFB', 'LVH', 'STTC', 'IMI', 'SEHYP', 'CRBBB','WPW', 'LAO/LAE', 'NORM', 'AVB',
+      'RAO/RAE', 'ISC', 'LMI', 'ISCI', 'ISCA', 'NST', 'CLBBB', 'ILBBB', 'IRBBB', 'PMI', 'RVH', 'IVCD',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_ONE_PCT"
+    SPLIT: ["train"]
+  PTB_XL_SUB_CLASS_VALID:
+    INDEX_PATH: "./data/index/PTB_XL_SUB_CLASS.pkl"
+    TASKS: ['AMI', 'LAFB/LPFB', 'LVH', 'STTC', 'IMI', 'SEHYP', 'CRBBB','WPW', 'LAO/LAE', 'NORM', 'AVB',
+      'RAO/RAE', 'ISC', 'LMI', 'ISCI', 'ISCA', 'NST', 'CLBBB', 'ILBBB', 'IRBBB', 'PMI', 'RVH', 'IVCD',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["valid"]
+  PTB_XL_SUB_CLASS_TEST:
+    INDEX_PATH: "./data/index/PTB_XL_SUB_CLASS.pkl"
+    TASKS: ['AMI', 'LAFB/LPFB', 'LVH', 'STTC', 'IMI', 'SEHYP', 'CRBBB','WPW', 'LAO/LAE', 'NORM', 'AVB',
+      'RAO/RAE', 'ISC', 'LMI', 'ISCI', 'ISCA', 'NST', 'CLBBB', 'ILBBB', 'IRBBB', 'PMI', 'RVH', 'IVCD',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["test"]
+
+  PTB_XL_FORM_TRAIN:
+    INDEX_PATH: "./data/index/PTB_XL_FORM.pkl"
+    TASKS: ['PAC', 'DIG', 'HVOLT', 'STD', 'LPR', 'QWAVE', 'VCLVH', 'NDT', 'TAB', 'LOWT', 'ABQRS', 
+     'LNGQT', 'PRC(S)', 'NT', 'STE', 'NST', 'PVC', 'INVT', 'LVOLT',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["train"]
+  PTB_XL_FORM_TRAIN_TEN_PCT:
+    INDEX_PATH: "./data/index/PTB_XL_FORM.pkl"
+    TASKS: ['PAC', 'DIG', 'HVOLT', 'STD', 'LPR', 'QWAVE', 'VCLVH', 'NDT', 'TAB', 'LOWT', 'ABQRS', 
+     'LNGQT', 'PRC(S)', 'NT', 'STE', 'NST', 'PVC', 'INVT', 'LVOLT',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_TEN_PCT"
+    SPLIT: ["train"]
+  PTB_XL_FORM_TRAIN_ONE_PCT:
+    INDEX_PATH: "./data/index/PTB_XL_FORM.pkl"
+    TASKS: ['PAC', 'DIG', 'HVOLT', 'STD', 'LPR', 'QWAVE', 'VCLVH', 'NDT', 'TAB', 'LOWT', 'ABQRS', 
+     'LNGQT', 'PRC(S)', 'NT', 'STE', 'NST', 'PVC', 'INVT', 'LVOLT',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_ONE_PCT"
+    SPLIT: ["train"]
+  PTB_XL_FORM_VALID:
+    INDEX_PATH: "./data/index/PTB_XL_FORM.pkl"
+    TASKS: ['PAC', 'DIG', 'HVOLT', 'STD', 'LPR', 'QWAVE', 'VCLVH', 'NDT', 'TAB', 'LOWT', 'ABQRS', 
+     'LNGQT', 'PRC(S)', 'NT', 'STE', 'NST', 'PVC', 'INVT', 'LVOLT',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["valid"]
+  PTB_XL_FORM_TEST:
+    INDEX_PATH: "./data/index/PTB_XL_FORM.pkl"
+    TASKS: ['PAC', 'DIG', 'HVOLT', 'STD', 'LPR', 'QWAVE', 'VCLVH', 'NDT', 'TAB', 'LOWT', 'ABQRS', 
+     'LNGQT', 'PRC(S)', 'NT', 'STE', 'NST', 'PVC', 'INVT', 'LVOLT',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["test"]
+
+  PTB_XL_RHYTHM_TRAIN:
+    INDEX_PATH: "./data/index/PTB_XL_RHYTHM.pkl"
+    TASKS: ['SVARR', 'BIGU', 'STACH', 'SARRH', 'SBRAD', 'TRIGU', 'AFIB',
+       'SR', 'SVTAC', 'PSVT', 'AFLT', 'PACE',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["train"]
+  PTB_XL_RHYTHM_TRAIN_TEN_PCT:
+    INDEX_PATH: "./data/index/PTB_XL_RHYTHM.pkl"
+    TASKS: ['SVARR', 'BIGU', 'STACH', 'SARRH', 'SBRAD', 'TRIGU', 'AFIB',
+       'SR', 'SVTAC', 'PSVT', 'AFLT', 'PACE',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_TEN_PCT"
+    SPLIT: ["train"]
+  PTB_XL_RHYTHM_TRAIN_ONE_PCT:
+    INDEX_PATH: "./data/index/PTB_XL_RHYTHM.pkl"
+    TASKS: ['SVARR', 'BIGU', 'STACH', 'SARRH', 'SBRAD', 'TRIGU', 'AFIB',
+       'SR', 'SVTAC', 'PSVT', 'AFLT', 'PACE',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL_ONE_PCT"
+    SPLIT: ["train"]
+  PTB_XL_RHYTHM_VALID:
+    INDEX_PATH: "./data/index/PTB_XL_RHYTHM.pkl"
+    TASKS: ['SVARR', 'BIGU', 'STACH', 'SARRH', 'SBRAD', 'TRIGU', 'AFIB',
+       'SR', 'SVTAC', 'PSVT', 'AFLT', 'PACE',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["valid"]
+  PTB_XL_RHYTHM_TEST:
+    INDEX_PATH: "./data/index/PTB_XL_RHYTHM.pkl"
+    TASKS: ['SVARR', 'BIGU', 'STACH', 'SARRH', 'SBRAD', 'TRIGU', 'AFIB',
+       'SR', 'SVTAC', 'PSVT', 'AFLT', 'PACE',]
+    WAVEFORM_DIR: "./data/ptb_xl"
+    FILENAME_COLUMN: "FILE_NAME"
+    SPLIT_COLUMN: "SPLIT_MERL"
+    SPLIT: ["test"]
+
+PREPROCESSING:
+  SAMPLE_RATE: 250
+  SIGNAL_LEN_CUT_SEC: 10 #10
+  NUM_CROPS: 1
+  HIGH_PASS_FILTER:
+    IS_ENABLED: True
+    CUT_OFF: 0.67
+    ORDER: 5
+  LOW_PASS_FILTER:
+    IS_ENABLED: True
+    CUT_OFF: 40
+    ORDER: 5
+
+
+DATA_AUGMENTATION:
+  RAND_AUGMENT:
+    IS_ENABLED: True # False
+    OP_NAMES: ['shift', 'cutout', 'drop', 'flip', 'erase', 'sine', 'partial_sine', 'partial_white_noise']
+    LEVEL: 10 #10
+    PROB: 0.5
+    NUM_LAYERS: 2 
+
+AUGMENTATION_ALIAS:
+  SHIFT:
+    OP_NAMES: ['shift']
+    LEVEL: 10
+    NUM_LAYERS: 1
+    PROB: 1.0
+  CUTOUT:
+    OP_NAMES: ['cutout']
+    LEVEL: 10
+    NUM_LAYERS: 1
+    PROB: 1.0
+  DROP:
+    OP_NAMES: ['drop']
+    LEVEL: 10
+    NUM_LAYERS: 1
+    PROB: 1.0
+  FLIP:
+    OP_NAMES: ['flip']
+    LEVEL: 10
+    NUM_LAYERS: 1
+    PROB: 1.0
+  ERASE:
+    OP_NAMES: ['erase']
+    LEVEL: 10
+    NUM_LAYERS: 1
+    PROB: 1.0
+  SINE: 
+    OP_NAMES: ['sine']
+    LEVEL: 10
+    NUM_LAYERS: 1
+    PROB: 1.0
+  PARTIAL_SINE:
+    OP_NAMES: ['partial_sine']
+    LEVEL: 10
+    NUM_LAYERS: 1
+    PROB: 1.0
+  PARTIAL_WHITE_NOISE:
+    OP_NAMES: ['partial_white_noise']
+    LEVEL: 10
+    NUM_LAYERS: 1
+    PROB: 1.0
+
+  SHIFTx2:
+    OP_NAMES: ['shift']
+    LEVEL: 20
+    NUM_LAYERS: 1
+    PROB: 1.0
+  CUTOUTx2:
+    OP_NAMES: ['cutout']
+    LEVEL: 20
+    NUM_LAYERS: 1
+    PROB: 1.0
+  DROPx2:
+    OP_NAMES: ['drop']
+    LEVEL: 20
+    NUM_LAYERS: 1
+    PROB: 1.0
+  FLIPx2:
+    OP_NAMES: ['flip']
+    LEVEL: 20
+    NUM_LAYERS: 1
+    PROB: 1.0
+  ERASEx2:
+    OP_NAMES: ['erase']
+    LEVEL: 20
+    NUM_LAYERS: 1
+    PROB: 1.0
+  SINEx2:
+    OP_NAMES: ['sine']
+    LEVEL: 20
+    NUM_LAYERS: 1
+    PROB: 1.0
+  PARTIAL_SINEx2:
+    OP_NAMES: ['partial_sine']
+    LEVEL: 20
+    NUM_LAYERS: 1
+    PROB: 1.0
+  PARTIAL_WHITE_NOISEx2:
+    OP_NAMES: ['partial_white_noise']
+    LEVEL: 20
+    NUM_LAYERS: 1
+    PROB: 1.0 
+
+  SHIFTx3:
+    OP_NAMES: ['shift']
+    LEVEL: 30
+    NUM_LAYERS: 1
+    PROB: 1.0
+  CUTOUTx3:
+    OP_NAMES: ['cutout']
+    LEVEL: 30
+    NUM_LAYERS: 1
+    PROB: 1.0
+  DROPx3:
+    OP_NAMES: ['drop']
+    LEVEL: 30
+    NUM_LAYERS: 1
+    PROB: 1.0
+  FLIPx3:
+    OP_NAMES: ['flip']
+    LEVEL: 30
+    NUM_LAYERS: 1
+    PROB: 1.0
+  ERASEx3:
+    OP_NAMES: ['erase']
+    LEVEL: 30
+    NUM_LAYERS: 1
+    PROB: 1.0
+  SINEx3:
+    OP_NAMES: ['sine']
+    LEVEL: 30
+    NUM_LAYERS: 1
+    PROB: 1.0
+  PARTIAL_SINEx3:
+    OP_NAMES: ['partial_sine']
+    LEVEL: 30
+    NUM_LAYERS: 1
+    PROB: 1.0
+  PARTIAL_WHITE_NOISEx3:
+    OP_NAMES: ['partial_white_noise']
+    LEVEL: 30
+    NUM_LAYERS: 1
+    PROB: 1.0 
